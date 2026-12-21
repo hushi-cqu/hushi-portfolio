@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>到场有数 · 活动报名确认与到场复盘</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:#faf6ef;color:#1c1a17}
+.wrap{max-width:1080px;margin:0 auto;padding:28px 20px 60px}
+.kicker{color:#e8762c;font-weight:700;letter-spacing:.12em;font-size:13px}
+h1{font-size:34px;margin:6px 0 4px}h2{font-size:20px;margin:28px 0 12px}
+.sub{color:#6b6459;line-height:1.7}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:18px 0}
+.stat{background:#fff;border:1px solid #e8dfd2;border-radius:16px;padding:16px}
+.stat b{font-size:30px;display:block}.stat span{color:#6b6459;font-size:13px}
+.card{background:#fff;border:1px solid #e8dfd2;border-radius:18px;padding:20px;margin:14px 0}
+button{background:#1c1a17;color:#faf6ef;border:0;border-radius:999px;padding:10px 18px;font-size:15px;cursor:pointer}
+button.alt{background:#fff;color:#1c1a17;border:1px solid #1c1a17}
+input,select,textarea{width:100%;padding:10px 12px;border:1px solid #ddd2c2;border-radius:10px;font-size:15px;background:#fffdf9}
+.row{display:grid;grid-template-columns:2fr 1fr 1fr auto;gap:10px;margin:10px 0}
+@media(max-width:700px){.row{grid-template-columns:1fr 1fr}}
+table{width:100%;border-collapse:collapse;font-size:14px}td:last-child{min-width:180px}td button{white-space:nowrap}
+th,td{padding:9px 8px;border-bottom:1px solid #f0e7d8;text-align:left}
+.pill{display:inline-block;padding:2px 10px;border-radius:99px;font-size:12px;background:#f6ecdd}
+.pill.ok{background:#e2f2e4}.pill.no{background:#fbe3e0}.pill.wait{background:#fdf0d5}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+.tabs button{background:#fff;color:#1c1a17;border:1px solid #ddd2c2;padding:7px 14px;font-size:14px}
+.tabs button.on{background:#1c1a17;color:#faf6ef}
+.mut{color:#6b6459;font-size:14px;line-height:1.7}
+.funnel{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px}
+.stage{background:#fff7ec;border:1px solid #f0dfc6;border-radius:16px;padding:16px;text-align:center}
+.stage b{font-size:28px;display:block}.stage span{color:#6b6459;font-size:13px}
+@media(max-width:720px){.wrap{padding:20px 14px 48px}.card{padding:14px}thead{display:none}table,tbody,tr,td{display:block;width:100%}tbody tr{padding:10px 0;border-bottom:1px solid #f0e7d8}tbody td{border:0;padding:3px 0}td:last-child{min-width:0}tbody td[colspan]{padding:8px}}
+</style></head><body><div class="wrap">
+<p class="kicker">活动运营工具 · 胡实</p>
+<h1>到场有数</h1>
+<p class="sub">活动报名确认与到场复盘：报名名单进来，逐个电话确认，现场签到，最后看清每一环漏了多少人。源于北京广播电视台听听FM活动运营的真实工作——报名不等于到场，确认环节决定到场率。</p>
+<div class="tabs">
+<button onclick="loadSample()">载入真实样本（听听FM 7场活动）</button>
+<button class="alt" onclick="loadVirtual()">载入虚拟测试名单（60人）</button>
+<button class="alt" onclick="exportCSV()">导出复盘报表 CSV</button>
+<button class="alt" id="clearBtn" onclick="clearAll()">清空重来</button>
+</div>
+<p class="mut" id="tip" style="min-height:20px"></p>
+<div class="card" id="exportBox" style="display:none"><p class="mut">复盘报表（全选复制，粘贴到 Excel 即可）：</p><textarea id="exportText" rows="8" readonly></textarea><p><button class="alt" onclick="copyExport()">复制报表</button></p></div>
+<div class="grid" id="stats"></div>
+<h2>转化漏斗</h2>
+<div class="funnel" id="funnel"></div>
+<p class="mut" id="insight"></p>
+<h2>新增报名</h2>
+<div class="card">
+<div class="row">
+<input id="name" placeholder="姓名">
+<input id="phone" placeholder="手机号（选填）">
+<select id="event"></select>
+<button onclick="addPerson()">添加</button>
+</div>
+<div class="row" style="grid-template-columns:2fr auto">
+<input id="newEvent" placeholder="新活动名称，如：七夕相亲专场">
+<button class="alt" onclick="addEvent()">建活动</button>
+</div>
+<textarea id="bulk" rows="3" placeholder="批量导入：每行一人，格式「姓名 手机号」，粘贴后点导入"></textarea>
+<p><button class="alt" onclick="bulkImport()">批量导入到所选活动</button></p>
+</div>
+<h2>确认名单</h2>
+<div class="tabs" id="filters"></div>
+<div class="card" style="overflow-x:auto"><table>
+<thead><tr><th>姓名</th><th>手机号</th><th>活动</th><th>状态</th><th>操作</th></tr></thead>
+<tbody id="tbody"></tbody></table>
+<p class="mut" id="empty">还没有名单。点上方「载入真实样本」看听听FM 7场活动的真实报名情况，或手动添加。</p>
+</div>
+<h2>电话确认话术</h2>
+<div class="card"><p class="mut" id="script"></p>
+<button class="alt" onclick="copyScript()">复制话术</button></div>
+<p class="mut">数据保存在本机浏览器，刷新不丢失。样本为听听FM 7场活动小程序报名记录（合计报名98 / 名额219），确认与到场状态为演示分布。</p>
+</div>
+<script>
+let DB=JSON.parse(localStorage.getItem('daochang2')||'{"events":[],"people":[]}');
+let filter='全部';
+const STATES=['待确认','已确认','已到场','未接通','已取消'];
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function save(){localStorage.setItem('daochang2',JSON.stringify(DB));render()}
+function loadSample(){
+  const ev=[["牛马旷野艺术节",50,42],["观树 · 7月18日",15,12],["观树 · 7月11日",8,4],["京味儿搭子运动会",30,12],["盲盒杀糕局",16,6],["宠物市集",50,16],["碳水节",50,6]];
+  DB={events:ev.map(e=>({name:e[0],quota:e[1]})),people:[]};
+  const surnames="王李张刘陈杨黄周吴徐孙胡朱高林何郭马罗梁";
+  ev.forEach((e,ei)=>{for(let i=0;i<e[2];i++){
+    const r=Math.random();
+    const st=r<.45?'已到场':r<.7?'已确认':r<.85?'待确认':r<.95?'未接通':'已取消';
+    DB.people.push({name:surnames[(ei*7+i)%20]+'某',phone:'',event:e[0],state:st});
+  }});
+  save();
+}
+function loadVirtual(){
+  const names=["张伟","王芳","李娜","刘洋","陈静","杨帆","黄磊","周杰","吴敏","徐强","孙丽","胡军","朱婷","高翔","林雪","何勇","郭子豪","马晓东","罗佳","梁爽","宋词","郑爽","谢天","韩梅","唐磊","冯巩","于洋","董洁","萧然","程晨","曹磊","袁泉","邓超","许晴","傅博","沈腾","曾毅","彭于晏","吕布","苏青","卢卡","蒋欣","蔡徐坤","贾玲","丁香","魏晨","薛之谦","叶青","阎妮","余文乐","潘长江","杜淳","戴军","夏雨","钟汉良","汪苏泷","田亮","任嘉伦","姜文","范冰冰"];
+  const evs=[["青年联谊专场",50],["搭子计划开放日",40],["七夕相亲",30]];
+  DB={events:evs.map(e=>({name:e[0],quota:e[1]})),people:[]};
+  names.forEach((n,i)=>{
+    const phone='1'+(3+(i%7))+(100000000+((i*137913)%899999999));
+    DB.people.push({name:n,phone:String(phone).slice(0,11),event:evs[i%3][0],state:'待确认'});
+  });
+  save();
+}
+
+function addEvent(){const v=document.getElementById('newEvent').value.trim();if(!v)return;
+  if(!DB.events.find(e=>e.name===v))DB.events.push({name:v,quota:0});
+  document.getElementById('newEvent').value='';save();}
+function tip(m){document.getElementById('tip').textContent=m}
+function addPerson(){const n=document.getElementById('name').value.trim();if(!n)return tip('先填姓名');
+  const ev=document.getElementById('event').value;if(!ev)return tip('先建一个活动');
+  DB.people.unshift({name:n,phone:document.getElementById('phone').value.trim(),event:ev,state:'待确认'});
+  document.getElementById('name').value='';document.getElementById('phone').value='';save();}
+function bulkImport(){const ev=document.getElementById('event').value;if(!ev)return tip('先建活动并选中');
+  document.getElementById('bulk').value.split('\n').map(s=>s.trim()).filter(Boolean).forEach(line=>{
+    const p=line.split(/[\s,，]+/);DB.people.push({name:p[0],phone:p[1]||'',event:ev,state:'待确认'});});
+  document.getElementById('bulk').value='';save();}
+function setState(i,st){DB.people[i].state=st;save()}
+let clearArmed=false;
+function clearAll(){const b=document.getElementById('clearBtn');if(!clearArmed){clearArmed=true;b.textContent='再点一次确认清空';setTimeout(()=>{clearArmed=false;b.textContent='清空重来'},3000);return}clearArmed=false;b.textContent='清空重来';DB={events:[],people:[]};save()}
+function exportCSV(){
+  const rows=[['姓名','手机号','活动','状态'],...DB.people.map(p=>[p.name,p.phone,p.event,p.state])];
+  const csv=rows.map(r=>r.join(',')).join('\n');
+  const box=document.getElementById('exportBox');box.style.display='block';
+  document.getElementById('exportText').value=csv;
+  box.scrollIntoView({behavior:'smooth'});}
+function copyExport(){const t=document.getElementById('exportText');t.select();if(navigator.clipboard)navigator.clipboard.writeText(t.value);}
+function copyScript(){if(navigator.clipboard)navigator.clipboard.writeText(document.getElementById('script').innerText)}
+function pct(a,b){return b?Math.round(a/b*1000)/10:0}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function render(){
+  const P=DB.people,total=P.length;
+  const confirmed=P.filter(p=>['已确认','已到场'].includes(p.state)).length;
+  const arrived=P.filter(p=>p.state==='已到场').length;
+  const quota=DB.events.reduce((s,e)=>s+(e.quota||0),0);
+  document.getElementById('stats').innerHTML=[
+    [total,'报名人数'],[quota||'—','活动名额'],[pct(total,quota)+'%','报名填充率'],
+    [pct(confirmed,total)+'%','电话确认率'],[pct(arrived,confirmed)+'%','确认后到场率']
+  ].map(s=>`<div class="stat"><b>${s[0]}</b><span>${s[1]}</span></div>`).join('');
+  document.getElementById('funnel').innerHTML=[
+    ['报名',total],['电话确认',confirmed],['实际到场',arrived]
+  ].map(s=>`<div class="stage"><b>${s[1]}</b><span>${s[0]}</span></div>`).join('');
+  const leak1=total-confirmed,leak2=confirmed-arrived;
+  document.getElementById('insight').textContent=total?
+    `复盘：报名到确认漏了${leak1}人，确认到到场漏了${leak2}人。${leak1>=leak2?'最大漏点在电话确认环节——先查触达方式与确认时机，而不是只怪内容。':'最大漏点在确认后到场——提前一天提醒、发定位与交通指引最有效。'}`:'';
+  document.getElementById('event').innerHTML=DB.events.map(e=>`<option>${esc(e.name)}</option>`).join('');
+  document.getElementById('filters').innerHTML=['全部',...STATES].map(s=>
+    `<button class="${filter===s?'on':''}" onclick="filter='${s}';render()">${s}</button>`).join('');
+  const rows=P.map((p,i)=>({p,i})).filter(x=>filter==='全部'||x.p.state===filter);
+  document.getElementById('empty').style.display=rows.length?'none':'block';
+  const groups={};rows.forEach(x=>{(groups[x.p.event]=groups[x.p.event]||[]).push(x)});
+  document.getElementById('tbody').innerHTML=Object.keys(groups).map(ev=>{
+    const g=groups[ev],conf=g.filter(x=>['已确认','已到场'].includes(x.p.state)).length;
+    const head=`<tr><td colspan="5" style="background:#fff7ec;font-weight:700">${esc(ev)} · ${g.length}人 · 已确认${conf}人</td></tr>`;
+    return head+g.map(({p,i})=>`<tr>
+    <td>${esc(p.name)}</td><td>${p.phone?`<a href="tel:${esc(p.phone)}">${esc(p.phone)}</a>`:'—'}</td><td>${esc(p.event)}</td>
+    <td><span class="pill ${p.state==='已到场'?'ok':p.state==='已取消'?'no':p.state==='待确认'?'wait':''}">${p.state}</span></td>
+    <td>${STATES.filter(s=>s!==p.state).map(s=>`<button class="alt" style="padding:4px 10px;font-size:13px;margin:2px" onclick="setState(${i},'${s}')">${s}</button>`).join('')}</td></tr>`).join('');}).join('');
+  const ev=DB.events[0]?DB.events[0].name:'本次活动';
+  document.getElementById('script').textContent=`您好，我是「${ev}」的工作人员。您之前报名了我们的活动，跟您确认一下：活动当天您能准时到场吗？到场后在签到处报手机号后四位即可。如果临时有事来不了，提前告诉我，我把名额让给候补的朋友，谢谢您。`;
+}
+render();
+</script></body></html>
